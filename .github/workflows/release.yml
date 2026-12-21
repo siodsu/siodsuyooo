@@ -32,39 +32,26 @@ jobs:
         with:
           targets: armv7-linux-androideabi,aarch64-linux-android
 
-      # cargo-zigbuild bundles zig as the Android C/C++ linker, so no NDK
-      # toolchain is required for the native library.
+      # cargo-ndk links against the Android NDK preinstalled on the runner
+      # ($ANDROID_NDK_HOME) — no zig toolchain is required.
       - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-zigbuild
-
-      - uses: mlugg/setup-zig@v1
-        with:
-          version: 0.13.0
-
-      - name: Build native library (github flavor)
-        run: ./android-jni/build-android.sh
-
-      - name: Build native library (fdroid flavor)
-        run: FLAVOR=fdroid ./android-jni/build-android.sh
-
-      - name: Stage jniLibs
-        run: |
-          mkdir -p app-android/app/src/main/jniLibs/armeabi-v7a
-          mkdir -p app-android/app/src/main/jniLibs/arm64-v8a
-          cp target/armv7-linux-androideabi/release/libmyproxy_android.so app-android/app/src/main/jniLibs/armeabi-v7a/
-          cp target/aarch64-linux-android/release/libmyproxy_android.so app-android/app/src/main/jniLibs/arm64-v8a/
+          tool: cargo-ndk
 
       - name: Grant gradlew
         run: chmod +x app-android/gradlew || true
 
-      - name: Build github APK
-        run: ./gradlew assembleGithubRelease --no-daemon
-        working-directory: app-android
+      # Build the native library right before each flavor so jniLibs contain the
+      # matching `github` / `fdroid` build (cargo-ndk writes directly to jniLibs).
+      - name: Build github release (native + APK)
+        run: |
+          ./android-jni/build-android.sh
+          (cd app-android && ./gradlew assembleGithubRelease --no-daemon -Pflavor=github)
 
-      - name: Build fdroid APK
-        run: ./gradlew assembleFdroidRelease --no-daemon
-        working-directory: app-android
+      - name: Build fdroid release (native + APK)
+        run: |
+          FLAVOR=fdroid ./android-jni/build-android.sh
+          (cd app-android && ./gradlew assembleFdroidRelease --no-daemon -Pflavor=fdroid)
 
       - uses: actions/upload-artifact@v4
         with:

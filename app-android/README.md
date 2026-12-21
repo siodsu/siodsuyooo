@@ -37,10 +37,11 @@ and reference them from `res/xml/network_security_config.xml`.
 FLAVOR=fdroid ./android-jni/build-android.sh
 ```
 
-`build-android.sh` uses `cargo-zigbuild` and produces
-`libmyproxy_android.so` for `armv7-linux-androideabi` (API 19) and
-`aarch64-linux-android`. The Gradle `cargoBuild` task invokes it and packages
-the `.so` into the APK; the `fdroid` product flavor sets `FLAVOR=fdroid`.
+`build-android.sh` uses `cargo-ndk` (Android NDK, `ANDROID_NDK_HOME`) with
+`-P 19` and produces `libmyproxy_android.so` for `armeabi-v7a` (API 19) and
+`arm64-v8a`, copying them directly into `app/src/main/jniLibs/`. The Gradle
+`cargoBuild` task invokes it and packages the `.so` into the APK; the `fdroid`
+product flavor sets `FLAVOR=fdroid` (`--features fdroid`).
 
 ## F-Droid
 

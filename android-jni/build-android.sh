@@ -1,45 +1,38 @@
 #!/usr/bin/env bash
-# Build the native JNI library for both Android ABIs using cargo-zigbuild.
+# Build the native JNI library for both Android ABIs using cargo-ndk.
 #
 # Usage:
 #   ./android-jni/build-android.sh            # github flavor (full build)
 #   FLAVOR=fdroid ./android-jni/build-android.sh
 #
 # Targets:
-#   * armv7-linux-androideabi  (armeabi-v7a, API 19)
-#   * aarch64-linux-android    (arm64-v8a)
+#   * armeabi-v7a (armv7-linux-androideabi, API 19)
+#   * arm64-v8a   (aarch64-linux-android)
 #
-# cargo-zigbuild bundles zig as the Android C/C++ linker/cc for Android targets, so no
-# Android NDK toolchain is required.
+# Uses the Android NDK via cargo-ndk (`ANDROID_NDK_HOME`); no zig toolchain is
+# required.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 FLAVOR="${FLAVOR:-github}"
-TARGETS=(armv7-linux-androideabi aarch64-linux-android)
-
-# Each triple needs its own `--target` flag (cargo's --target takes one value).
-TARGET_ARGS=()
-for target in "${TARGETS[@]}"; do
-    TARGET_ARGS+=(--target "$target")
-done
+OUT_DIR="app-android/app/src/main/jniLibs"
+mkdir -p "$OUT_DIR/armeabi-v7a" "$OUT_DIR/arm64-v8a"
 
 if [ "$FLAVOR" = "fdroid" ]; then
     # F-Droid builds disable binary self-update in `core` at compile time.
-    echo "==> building core with --features fdroid"
-    cargo zigbuild --release -p core --features fdroid "${TARGET_ARGS[@]}"
+    echo "==> building android-jni with --features fdroid (API 19, armeabi-v7a + arm64-v8a)"
+    cargo ndk -t armeabi-v7a -t arm64-v8a -P 19 -o "$OUT_DIR" \
+        build --release -p android-jni --features fdroid
 else
-    cargo zigbuild --release -p core "${TARGET_ARGS[@]}"
+    echo "==> building android-jni (API 19, armeabi-v7a + arm64-v8a)"
+    cargo ndk -t armeabi-v7a -t arm64-v8a -P 19 -o "$OUT_DIR" \
+        build --release -p android-jni
 fi
 
-echo "==> building android-jni"
-cargo zigbuild --release -p android-jni "${TARGET_ARGS[@]}"
-
 echo "==> artifacts"
-for target in "${TARGETS[@]}"; do
-    abi="${target/aarch64-linux-android/arm64-v8a}"
-    abi="${abi/armv7-linux-androideabi/armeabi-v7a}"
-    src="target/$target/release/libmyproxy_android.so"
+for abi in armeabi-v7a arm64-v8a; do
+    src="$OUT_DIR/$abi/libmyproxy_android.so"
     if [ -f "$src" ]; then
         echo "  $abi <- $src"
     else
