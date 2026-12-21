@@ -6,6 +6,7 @@ import androidx.leanback.app.BrowseSupportFragment
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import org.json.JSONObject
 
 /**
  * Android TV UI (LEANBACK_LAUNCHER): a large pairing QR on the main screen and
@@ -28,14 +29,14 @@ class TvActivity : androidx.fragment.app.FragmentActivity() {
         }
         findViewById<View>(R.id.button_connect).setOnClickListener {
             val status = NativeBridge.nativeStatus()
-            val nodeId = org.json.JSONObject(status ?: "{}").optInt("node_id", 0)
+            val nodeId = JSONObject(status ?: "{}").optInt("node_id", 0)
             if (nodeId > 0) NativeBridge.nativeConnect(nodeId)
         }
     }
 
     private fun startPairing() {
         val json = NativeBridge.nativeStartTvPair() ?: return
-        val obj = org.json.JSONObject(json)
+        val obj = JSONObject(json)
         // ResponsePayload::TvPairingStarted serializes with `data` payload.
         val data = if (obj.has("data")) obj.getJSONObject("data") else obj
         val token = data.optString("code")

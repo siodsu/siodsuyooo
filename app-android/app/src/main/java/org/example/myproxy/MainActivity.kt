@@ -127,12 +127,14 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun parseTvTarget(uri: String): TvTarget? = try {
-        val parsed = Uri.parse(uri)
-        val token = parsed.getQueryParameter("token") ?: return null
-        TvTarget(parsed.host ?: return null, parsed.port, token)
-    } catch (_: Exception) {
-        null
+    private fun parseTvTarget(uri: String): TvTarget? {
+        return try {
+            val parsed = Uri.parse(uri)
+            val token = parsed.getQueryParameter("token") ?: return null
+            TvTarget(parsed.host ?: return null, parsed.port, token)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun send(what: Int, vararg extras: Pair<String, Any>) {
@@ -163,12 +165,12 @@ class MainActivity : AppCompatActivity() {
         this.status = status
         val profile = status.optJSONObject("profile")
         val userinfo = profile?.optJSONObject("userinfo")
+        val total = userinfo?.optLong("total") ?: 0
+        val used = (userinfo?.optLong("upload") ?: 0) + (userinfo?.optLong("download") ?: 0)
 
         findViewById<android.widget.TextView>(R.id.text_profile).text =
             profile?.optString("title") ?: getString(R.string.no_profile)
         findViewById<android.widget.ProgressBar>(R.id.progress_traffic).also { bar ->
-            val total = userinfo?.optLong("total") ?: 0
-            val used = (userinfo?.optLong("upload") ?: 0) + (userinfo?.optLong("download") ?: 0)
             if (total > 0) {
                 bar.visibility = android.view.View.VISIBLE
                 bar.max = 1000
@@ -178,7 +180,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         findViewById<android.widget.TextView>(R.id.text_traffic).text =
-            "Осталось ${formatBytes(userinfo?.optLong("total") ?: 0 - (userinfo?.optLong("upload") ?: 0) - (userinfo?.optLong("download") ?: 0))}"
+            "Осталось ${formatBytes((total - used).coerceAtLeast(0))}"
 
         val array = status.optJSONArray("nodes")
         nodes = buildList {
