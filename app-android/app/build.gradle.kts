@@ -11,13 +11,14 @@ val flavors = listOf("github", "fdroid")
 
 android {
     namespace = "org.example.myproxy"
-    compileSdk = 36
+    compileSdk = 35
+    buildToolsVersion = "35.0.0"
 
     defaultConfig {
         applicationId = "org.example.myproxy"
         // Android 4.4 (API 19) .. Android 17 (API 37, when available).
         minSdk = 19
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
         ndk {
