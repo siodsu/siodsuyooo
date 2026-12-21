@@ -13,7 +13,7 @@
     <string name="refresh">Обновить подписку</string>
     <string name="server_location">Локация сервера</string>
     <string name="auto_capsule">Автовыбор</string>
-    <string name="protected">Защищено</string>
+    <string name="status_protected">Защищено</string>
     <string name="disconnected">Отключено</string>
 
     <string name="section_network">Сеть</string>

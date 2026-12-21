@@ -253,7 +253,7 @@ class MainActivity : AppCompatActivity() {
         updateServerCapsule()
 
         val statusView = findViewById<TextView>(R.id.text_status)
-        statusView.text = if (connected) getString(R.string.protected) else getString(R.string.disconnected)
+        statusView.text = if (connected) getString(R.string.status_protected) else getString(R.string.disconnected)
         statusView.setTextColor(
             if (connected) android.graphics.Color.parseColor("#34D399")
             else android.graphics.Color.parseColor("#8A9AAA"),
