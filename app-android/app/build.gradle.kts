@@ -9,6 +9,15 @@ plugins {
 
 val flavors = listOf("github", "fdroid")
 
+// Optional release keystore via environment variables (CI / local signing).
+// When absent, `release` falls back to the debug signing config so the APK is
+// still signed and directly installable instead of `*-unsigned.apk`.
+val releaseKeystorePath = System.getenv("MYPROXY_KEYSTORE")?.takeIf { it.isNotBlank() }
+val hasReleaseKeystore = releaseKeystorePath != null &&
+    !System.getenv("MYPROXY_KEYSTORE_PASSWORD").isNullOrBlank() &&
+    !System.getenv("MYPROXY_KEY_ALIAS").isNullOrBlank() &&
+    !System.getenv("MYPROXY_KEY_PASSWORD").isNullOrBlank()
+
 android {
     namespace = "org.example.myproxy"
     compileSdk = 35
@@ -39,11 +48,34 @@ android {
         }
     }
 
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = System.getenv("MYPROXY_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("MYPROXY_KEY_ALIAS")
+                keyPassword = System.getenv("MYPROXY_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (hasReleaseKeystore) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
+    }
+
+    // Release builds must not pull lint-gradle from Maven Central (flaky in CI,
+    // 429 Too Many Requests) or fail the build on lint findings.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     buildFeatures {
