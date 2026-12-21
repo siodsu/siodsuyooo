@@ -6,8 +6,8 @@
 #   FLAVOR=fdroid ./android-jni/build-android.sh
 #
 # Targets:
-#   * armeabi-v7a (armv7-linux-androideabi, API 19)
-#   * arm64-v8a   (aarch64-linux-android)
+#   * armeabi-v7a (armv7-linux-androideabi, API 21)
+#   * arm64-v8a   (aarch64-linux-android, API 21)
 #
 # Uses the Android NDK via cargo-ndk (`ANDROID_NDK_HOME`); no zig toolchain is
 # required.
@@ -21,12 +21,12 @@ mkdir -p "$OUT_DIR/armeabi-v7a" "$OUT_DIR/arm64-v8a"
 
 if [ "$FLAVOR" = "fdroid" ]; then
     # F-Droid builds disable binary self-update in `core` at compile time.
-    echo "==> building android-jni with --features fdroid (API 19, armeabi-v7a + arm64-v8a)"
-    cargo ndk -t armeabi-v7a -t arm64-v8a -P 19 -o "$OUT_DIR" \
+    echo "==> building android-jni with --features fdroid (API 21, armeabi-v7a + arm64-v8a)"
+    cargo ndk -t armeabi-v7a -t arm64-v8a -P 21 -o "$OUT_DIR" \
         build --release -p android-jni --features fdroid
 else
-    echo "==> building android-jni (API 19, armeabi-v7a + arm64-v8a)"
-    cargo ndk -t armeabi-v7a -t arm64-v8a -P 19 -o "$OUT_DIR" \
+    echo "==> building android-jni (API 21, armeabi-v7a + arm64-v8a)"
+    cargo ndk -t armeabi-v7a -t arm64-v8a -P 21 -o "$OUT_DIR" \
         build --release -p android-jni
 fi
 

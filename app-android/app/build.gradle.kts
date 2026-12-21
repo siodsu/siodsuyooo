@@ -16,8 +16,9 @@ android {
 
     defaultConfig {
         applicationId = "org.example.myproxy"
-        // Android 4.4 (API 19) .. Android 17 (API 37, when available).
-        minSdk = 19
+        // Android 5.0 (API 21) .. Android 17 (API 37, when available).
+        // NDK r27+ sysroots start at API 21, so this covers Android 5.0+ devices.
+        minSdk = 21
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
