@@ -23,12 +23,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - uses: android-actions/setup-android@v3
-        with:
-          # Explicit package list: `setup-android`'s default includes the
-          # removed `tools` package, which makes sdkmanager fail with
-          # "Failed to find package 'tools'". Keep only current packages.
-          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
       - uses: dtolnay/rust-toolchain@stable
         with:
