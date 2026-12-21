@@ -89,8 +89,8 @@ fn build_args(config: &TunConfig) -> Result<tun2proxy::Args, String> {
     Ok(args)
 }
 
-/// Starts TUN interception forwarding to `config.local_proxy` (Linux).
-#[cfg(target_os = "linux")]
+/// Starts TUN interception forwarding to `config.local_proxy` (Linux / Android).
+#[cfg(any(target_os = "linux", target_os = "android"))]
 pub async fn start_tun(config: TunConfig) -> Result<TunHandle, String> {
     use tun2proxy::CancellationToken;
 
