@@ -71,13 +71,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Windows binaries
         run: cargo build --release -p core -p app-linux -p app-windows
+      - name: Package windows-x86_64 archive
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item target/release/core-daemon.exe dist/
+          Copy-Item target/release/ui-client.exe dist/
+          Copy-Item target/release/myproxy-windows.exe dist/
+          Compress-Archive -Path dist/* -DestinationPath windows-x86_64.zip -Force
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-binaries
-          path: |
-            target/release/core-daemon.exe
-            target/release/ui-client.exe
-            target/release/myproxy-windows.exe
+          name: windows-x86_64
+          path: windows-x86_64.zip
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------
@@ -90,12 +95,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Build Linux binaries
         run: cargo build --release -p core -p app-linux
+      - name: Package linux-x86_64 archive
+        run: |
+          mkdir -p dist
+          cp target/release/core-daemon target/release/ui-client dist/
+          tar -czf linux-x86_64.tar.gz -C dist .
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-binaries
-          path: |
-            target/release/core-daemon
-            target/release/ui-client
+          name: linux-x86_64
+          path: linux-x86_64.tar.gz
           if-no-files-found: error
 
   # ---------------------------------------------------------------------------

@@ -1,58 +1,297 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:orientation="vertical"
+    android:background="@drawable/bg_gradient">
 
+    <!-- Segmented tabs -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
+        android:paddingTop="16dp"
+        android:background="@color/glass_fill">
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textStyle="bold" android:textSize="16sp" android:text="@string/section_network" />
+        <Button
+            android:id="@+id/tab_network"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/accent_button"
+            android:text="@string/section_network"
+            android:textColor="@color/text_on_accent"
+            android:textSize="13sp" />
 
-        <CheckBox android:id="@+id/check_tun" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/tun_mode" />
-        <CheckBox android:id="@+id/check_bypass_lan" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/bypass_lan" android:checked="true" />
-        <CheckBox android:id="@+id/check_bypass_rf" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/bypass_rf" />
-        <CheckBox android:id="@+id/check_ipv6" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/ipv6" />
-        <CheckBox android:id="@+id/check_allow_insecure" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/allow_insecure" />
-        <CheckBox android:id="@+id/check_mux" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/mux" />
+        <Button
+            android:id="@+id/tab_autoselect"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/glass_button"
+            android:text="@string/section_autoselect"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textStyle="bold" android:textSize="16sp" android:text="@string/section_scenarios" />
-
-        <Spinner android:id="@+id/spinner_auto" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:entries="@array/auto_modes" />
-        <EditText android:id="@+id/edit_whitelist" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_whitelist" />
-        <EditText android:id="@+id/edit_excluded" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_excluded" />
-        <EditText android:id="@+id/edit_max_ping" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_max_ping" android:inputType="number" />
-        <Button android:id="@+id/button_apply_scenario" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/apply_scenario" />
-
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textStyle="bold" android:textSize="16sp" android:text="@string/section_subscriptions" />
-
-        <EditText android:id="@+id/edit_subscription" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_subscription" />
-        <Button android:id="@+id/button_update_sub" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/update_subscription" />
-
-        <Spinner android:id="@+id/spinner_emulation" android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
-        <EditText android:id="@+id/edit_custom_ua" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:hint="@string/hint_custom_ua" />
-        <Button android:id="@+id/button_apply_emulation" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/apply_emulation" />
+        <Button
+            android:id="@+id/tab_subscriptions"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/glass_button"
+            android:text="@string/section_subscriptions"
+            android:textColor="@color/text_primary"
+            android:textSize="13sp" />
     </LinearLayout>
-</ScrollView>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- ============ Network ============ -->
+            <LinearLayout
+                android:id="@+id/section_network"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/glass_card"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/tun_mode"
+                    android:textSize="12sp"
+                    android:textColor="@color/text_muted" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="6dp">
+
+                    <Button
+                        android:id="@+id/button_mode_proxy"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/accent_button"
+                        android:text="@string/mode_proxy"
+                        android:textColor="@color/text_on_accent" />
+
+                    <Button
+                        android:id="@+id/button_mode_tun"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/glass_button"
+                        android:text="@string/mode_tun"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/check_bypass_lan"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="@string/bypass_lan"
+                    android:textColor="@color/text_primary"
+                    app:track="@drawable/switch_track"
+                    app:thumb="@drawable/switch_thumb" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/check_bypass_rf"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/bypass_rf"
+                    android:textColor="@color/text_primary"
+                    app:track="@drawable/switch_track"
+                    app:thumb="@drawable/switch_thumb" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/check_ipv6"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/ipv6"
+                    android:textColor="@color/text_primary"
+                    app:track="@drawable/switch_track"
+                    app:thumb="@drawable/switch_thumb" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/check_allow_insecure"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/allow_insecure"
+                    android:textColor="@color/text_primary"
+                    app:track="@drawable/switch_track"
+                    app:thumb="@drawable/switch_thumb" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/check_mux"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/mux"
+                    android:textColor="@color/text_primary"
+                    app:track="@drawable/switch_track"
+                    app:thumb="@drawable/switch_thumb" />
+            </LinearLayout>
+
+            <!-- ============ AutoSelect ============ -->
+            <LinearLayout
+                android:id="@+id/section_autoselect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/glass_card"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <Spinner
+                    android:id="@+id/spinner_auto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:entries="@array/auto_modes"
+                    android:background="@drawable/glass_button"
+                    android:padding="10dp" />
+
+                <EditText
+                    android:id="@+id/edit_whitelist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/hint_whitelist"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted" />
+
+                <EditText
+                    android:id="@+id/edit_excluded"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/hint_excluded"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted" />
+
+                <EditText
+                    android:id="@+id/edit_max_ping"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/hint_max_ping"
+                    android:inputType="number"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switch_watchdog"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:checked="true"
+                    android:text="@string/watchdog"
+                    android:textColor="@color/text_primary"
+                    app:track="@drawable/switch_track"
+                    app:thumb="@drawable/switch_thumb" />
+
+                <Button
+                    android:id="@+id/button_apply_scenario"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/accent_button"
+                    android:text="@string/apply_scenario"
+                    android:textColor="@color/text_on_accent" />
+            </LinearLayout>
+
+            <!-- ============ Subscriptions ============ -->
+            <LinearLayout
+                android:id="@+id/section_subscriptions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:background="@drawable/glass_card"
+                android:padding="16dp"
+                android:visibility="gone">
+
+                <EditText
+                    android:id="@+id/edit_subscription"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/hint_subscription"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layout_marginTop="8dp">
+
+                    <Button
+                        android:id="@+id/button_paste_sub"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/accent_button"
+                        android:text="@string/paste"
+                        android:textColor="@color/text_on_accent" />
+
+                    <Button
+                        android:id="@+id/button_update_sub"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/glass_button"
+                        android:text="@string/update_subscription"
+                        android:textColor="@color/text_primary" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/section_subscriptions_full"
+                    android:textSize="12sp"
+                    android:textColor="@color/text_muted" />
+
+                <Spinner
+                    android:id="@+id/spinner_emulation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/glass_button"
+                    android:padding="10dp" />
+
+                <EditText
+                    android:id="@+id/edit_custom_ua"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/hint_custom_ua"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted" />
+
+                <Button
+                    android:id="@+id/button_apply_emulation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/accent_button"
+                    android:text="@string/apply_emulation"
+                    android:textColor="@color/text_on_accent" />
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

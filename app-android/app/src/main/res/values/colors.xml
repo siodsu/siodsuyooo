@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand">#23803C</color>
-    <color name="brand_dark">#1B6330</color>
-    <color name="accent">#23803C</color>
+    <!-- Obsidian → emerald-graphite vertical gradient endpoints. -->
+    <color name="bg_top">#0A0D12</color>
+    <color name="bg_bottom">#111921</color>
+
+    <!-- Emerald-teal accents. -->
+    <color name="accent">#10B981</color>
+    <color name="accent_soft">#34D399</color>
+    <color name="accent_dim">#3D10B981</color>
+
+    <!-- Glass surfaces. -->
+    <color name="glass_fill">#B918222A</color>
+    <color name="glass_fill_hover">#C824322C</color>
+    <color name="glass_border">#16FFFFFF</color>
+    <color name="glass_hilight">#1CFFFFFF</color>
+
+    <!-- Text. -->
+    <color name="text_primary">#E9F0F6</color>
+    <color name="text_muted">#8A9AAA</color>
+    <color name="text_on_accent">#052016</color>
+    <color name="danger">#EF4444</color>
+
+    <!-- Legacy aliases kept for theme references. -->
+    <color name="brand">#10B981</color>
+    <color name="brand_dark">#0A0D12</color>
+    <color name="accent_legacy">#10B981</color>
 </resources>

@@ -5,8 +5,10 @@
 //!   background `core-daemon` process (TUN interception via `--tun`).
 
 mod app;
+mod autostart;
 mod branding;
 mod prefs;
+mod theme;
 mod worker;
 
 use std::path::PathBuf;
@@ -73,8 +75,10 @@ fn main() {
 fn run_ui(endpoint: Endpoint) -> ! {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([420.0, 660.0])
-            .with_min_inner_size([360.0, 560.0]),
+            .with_inner_size([420.0, 720.0])
+            .with_min_inner_size([360.0, 620.0])
+            // Frameless window: the app draws its own glass title bar.
+            .with_decorations(false),
         ..Default::default()
     };
     let result = eframe::run_native(

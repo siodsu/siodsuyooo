@@ -14,6 +14,7 @@ pub enum WorkMode {
 }
 
 impl WorkMode {
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
             WorkMode::SystemProxy => "Системный прокси (SOCKS5)",
@@ -32,6 +33,7 @@ pub enum DnsMode {
 }
 
 impl DnsMode {
+    #[allow(dead_code)]
     pub fn label(self) -> &'static str {
         match self {
             DnsMode::Doh => "DoH",
@@ -204,6 +206,7 @@ pub fn quota_used_fraction(quota: &TrafficQuota) -> Option<f32> {
 }
 
 /// Whole days remaining until `expire_unix` (negative when already expired).
+#[allow(dead_code)]
 pub fn remaining_days(expire_unix: Option<u64>, now_unix: u64) -> Option<i64> {
     expire_unix.map(|expire| (expire as i64 - now_unix as i64) / 86_400)
 }

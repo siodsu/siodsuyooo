@@ -7,6 +7,8 @@ use std::time::Duration;
 use ipc::{Command, Endpoint, Event, IpcError, ResponsePayload, StatusSnapshot, UiClient};
 use tokio::sync::mpsc::UnboundedSender;
 
+use crate::autostart;
+
 /// Identifies which UI request a response belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RequestTag {
@@ -96,20 +98,46 @@ pub fn spawn(endpoint: Endpoint) -> Worker {
     }
 }
 
+/// Connects to `core-daemon`; if the IPC endpoint is not reachable yet, spawns
+/// the daemon in the background and waits for it to come up.
+async fn connect_or_autostart(endpoint: &Endpoint, update_tx: &Sender<Update>) -> Option<UiClient> {
+    match UiClient::connect_default(endpoint).await {
+        Ok(client) => {
+            let _ = update_tx.send(Update::Connected);
+            return Some(client);
+        }
+        Err(first_error) => {
+            // Auto-start the daemon next to the UI binary.
+            if let Err(reason) = autostart::spawn_daemon(endpoint) {
+                let _ = update_tx.send(Update::Disconnected(format!(
+                    "{first_error}; autostart failed: {reason}"
+                )));
+                return None;
+            }
+            // Wait up to ~12s for the freshly spawned daemon to bind IPC.
+            for _ in 0..60 {
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                if let Ok(client) = UiClient::connect(endpoint).await {
+                    let _ = update_tx.send(Update::Connected);
+                    return Some(client);
+                }
+            }
+            let _ = update_tx.send(Update::Disconnected(format!(
+                "{first_error}; core-daemon did not start in time"
+            )));
+            None
+        }
+    }
+}
+
 async fn worker_main(
     endpoint: Endpoint,
     request_rx: &mut tokio::sync::mpsc::UnboundedReceiver<Request>,
     update_tx: &Sender<Update>,
 ) {
-    let mut client = match UiClient::connect_default(&endpoint).await {
-        Ok(client) => {
-            let _ = update_tx.send(Update::Connected);
-            client
-        }
-        Err(error) => {
-            let _ = update_tx.send(Update::Disconnected(error.to_string()));
-            return;
-        }
+    let mut client = match connect_or_autostart(&endpoint, update_tx).await {
+        Some(client) => client,
+        None => return,
     };
 
     push_status(&mut client, update_tx).await;

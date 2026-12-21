@@ -1,5 +1,7 @@
 package org.example.myproxy
 
+import android.animation.ValueAnimator
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -11,14 +13,22 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.Message
 import android.os.Messenger
+import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
+import android.widget.Button
+import android.widget.ImageButton
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Phone UI (main process). Minimalist: a big connect button, a subscription
- * card, a server picker and three settings sections (connection / scenarios /
- * subscriptions). Talks to the `:vpn` service process over a [Messenger].
+ * Phone UI (main process). Glassmorphism home screen: subscription card,
+ * central power button with an animated emerald halo, server capsule and a
+ * 3-item bottom navigation. Talks to the `:vpn` service process over a
+ * [Messenger].
  */
 class MainActivity : AppCompatActivity() {
 
@@ -30,6 +40,7 @@ class MainActivity : AppCompatActivity() {
     private var selectedNodeId: Int? = null
     private var nodes: List<JSONObject> = emptyList()
     private var status: JSONObject? = null
+    private var haloAnimator: ValueAnimator? = null
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -43,11 +54,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        bindService(
-            Intent(this, MyProxyVpnService::class.java),
-            connection,
-            Context.BIND_AUTO_CREATE,
-        )
+        bindService(Intent(this, MyProxyVpnService::class.java), connection, Context.BIND_AUTO_CREATE)
         handleDeepLink(intent)
     }
 
@@ -56,25 +63,29 @@ class MainActivity : AppCompatActivity() {
         if (bound) unbindService(connection)
     }
 
-    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+    override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        findViewById<android.widget.Button>(R.id.button_connect).setOnClickListener {
+        findViewById<ImageButton>(R.id.button_connect).setOnClickListener {
+            animatePress(it)
             if (isConnected()) {
                 send(Control.MSG_DISCONNECT)
             } else {
-                selectedNodeId?.let { send(Control.MSG_CONNECT, Control.KEY_NODE_ID to it) }
+                selectedNodeId?.let { id -> send(Control.MSG_CONNECT, Control.KEY_NODE_ID to id) }
                     ?: showToast("Сначала добавьте подписку")
             }
         }
 
-        findViewById<android.widget.Button>(R.id.button_settings).setOnClickListener {
-            startActivity(Intent(this, SettingsActivity::class.java))
-        }
+        findViewById<Button>(R.id.button_paste).setOnClickListener { pasteSubscription() }
+        findViewById<ImageButton>(R.id.button_refresh).setOnClickListener { refreshSubscription() }
+        findViewById<ImageButton>(R.id.button_qr).setOnClickListener { scanTvQr() }
+        findViewById<Button>(R.id.button_server).setOnClickListener { showServerDialog() }
 
-        findViewById<android.widget.Button>(R.id.button_qr).setOnClickListener {
-            scanTvQr()
+        findViewById<View>(R.id.nav_home).setOnClickListener { /* already home */ }
+        findViewById<View>(R.id.nav_servers).setOnClickListener { showServerDialog() }
+        findViewById<View>(R.id.nav_settings).setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
     }
 
@@ -111,7 +122,6 @@ class MainActivity : AppCompatActivity() {
             showToast("Это не QR-код сопряжения MyProxy")
             return
         }
-        // Send the locally configured subscription to the TV.
         val subscription = prefsString("subscription_url", "")
         if (subscription.isBlank()) {
             showToast("Сначала задайте подписку в настройках")
@@ -139,10 +149,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun send(what: Int, vararg extras: Pair<String, Any>) {
         val messenger = serviceMessenger ?: return
-        val data = Bundle().apply { extras.forEach { (key, value) -> when (value) {
-            is Int -> putInt(key, value)
-            is String -> putString(key, value)
-        } } }
+        val data = Bundle().apply {
+            extras.forEach { (key, value) ->
+                when (value) {
+                    is Int -> putInt(key, value)
+                    is String -> putString(key, value)
+                }
+            }
+        }
         messenger.send(Message.obtain(null, what).apply {
             this.data = data
             replyTo = replyMessenger
@@ -153,6 +167,50 @@ class MainActivity : AppCompatActivity() {
 
     private fun isConnected(): Boolean =
         status?.optString("phase") in setOf("connected", "connecting")
+
+    private fun pasteSubscription() {
+        val text = readClipboard()?.trim()
+        if (text.isNullOrEmpty()) {
+            showToast("Буфер обмена пуст")
+            return
+        }
+        getSharedPreferences("myproxy", Context.MODE_PRIVATE)
+            .edit().putString("subscription_url", text).apply()
+        send(Control.MSG_UPDATE_SUB, Control.KEY_URL to text)
+    }
+
+    private fun refreshSubscription() {
+        val url = prefsString("subscription_url", "")
+        if (url.isBlank()) {
+            showToast("Сначала укажите подписку в настройках")
+            return
+        }
+        send(Control.MSG_UPDATE_SUB, Control.KEY_URL to url)
+    }
+
+    private fun readClipboard(): String? {
+        val manager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+        val clip = manager.primaryClip ?: return null
+        if (clip.itemCount == 0) return null
+        return clip.getItemAt(0).coerceToText(this).toString()
+    }
+
+    private fun showServerDialog() {
+        if (nodes.isEmpty()) {
+            showToast("Серверов пока нет")
+            return
+        }
+        val labels = nodes.map { "#${it.optInt("id")} ${it.optString("name")} · ${it.optString("protocol")}" }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.server_location)
+            .setItems(labels.toTypedArray()) { _, which ->
+                val nodeId = nodes.getOrNull(which)?.optInt("id") ?: return@setItems
+                selectedNodeId = nodeId
+                send(Control.MSG_SWITCH, Control.KEY_NODE_ID to nodeId)
+                updateServerCapsule()
+            }
+            .show()
+    }
 
     private inner class ReplyHandler(looper: Looper) : Handler(looper) {
         override fun handleMessage(msg: Message) {
@@ -167,45 +225,76 @@ class MainActivity : AppCompatActivity() {
         val userinfo = profile?.optJSONObject("userinfo")
         val total = userinfo?.optLong("total") ?: 0
         val used = (userinfo?.optLong("upload") ?: 0) + (userinfo?.optLong("download") ?: 0)
+        val connected = isConnected()
 
-        findViewById<android.widget.TextView>(R.id.text_profile).text =
+        findViewById<TextView>(R.id.text_profile).text =
             profile?.optString("title") ?: getString(R.string.no_profile)
-        findViewById<android.widget.ProgressBar>(R.id.progress_traffic).also { bar ->
+
+        findViewById<ProgressBar>(R.id.progress_traffic).also { bar ->
             if (total > 0) {
-                bar.visibility = android.view.View.VISIBLE
+                bar.visibility = View.VISIBLE
                 bar.max = 1000
                 bar.progress = ((used.toDouble() / total) * 1000).toInt().coerceIn(0, 1000)
             } else {
-                bar.visibility = android.view.View.GONE
+                bar.visibility = View.GONE
             }
         }
-        findViewById<android.widget.TextView>(R.id.text_traffic).text =
-            "Осталось ${formatBytes((total - used).coerceAtLeast(0))}"
+        findViewById<TextView>(R.id.text_traffic).text =
+            if (total > 0) "Осталось ${formatBytes((total - used).coerceAtLeast(0))}"
+            else "Без лимита · ${formatBytes(used)}"
 
         val array = status.optJSONArray("nodes")
         nodes = buildList {
             if (array != null) for (i in 0 until array.length()) add(array.getJSONObject(i))
         }
-        selectedNodeId = status.optInt("node_id").takeIf { it > 0 } ?: nodes.firstOrNull()?.optInt("id")
+        if (selectedNodeId == null || nodes.none { it.optInt("id") == selectedNodeId }) {
+            selectedNodeId = status.optInt("node_id").takeIf { it > 0 } ?: nodes.firstOrNull()?.optInt("id")
+        }
+        updateServerCapsule()
 
-        val spinner = findViewById<android.widget.Spinner>(R.id.spinner_server)
-        val names = nodes.map { "#${it.optInt("id")} ${it.optString("name")} · ${it.optString("protocol")}" }
-        spinner.adapter = android.widget.ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
-        val currentIndex = nodes.indexOfFirst { it.optInt("id") == selectedNodeId }.coerceAtLeast(0)
-        spinner.setSelection(currentIndex)
+        val statusView = findViewById<TextView>(R.id.text_status)
+        statusView.text = if (connected) getString(R.string.protected) else getString(R.string.disconnected)
+        statusView.setTextColor(
+            if (connected) android.graphics.Color.parseColor("#34D399")
+            else android.graphics.Color.parseColor("#8A9AAA"),
+        )
+        statusView.animate().alpha(0f).setDuration(120)
+            .setInterpolator(DecelerateInterpolator())
+            .withEndAction { statusView.animate().alpha(1f).setDuration(260).start() }
+            .start()
 
-        findViewById<android.widget.TextView>(R.id.text_status).text =
-            phaseLabel(status.optString("phase"))
-        findViewById<android.widget.Button>(R.id.button_connect).text =
-            if (isConnected()) "Отключить" else "Подключить"
+        updateHalo(connected)
+        val power = findViewById<ImageButton>(R.id.button_connect)
+        power.setColorFilter(android.graphics.Color.parseColor(if (connected) "#34D399" else "#E9F0F6"))
     }
 
-    private fun phaseLabel(phase: String): String = when (phase) {
-        "connected" -> "Подключено"
-        "connecting" -> "Подключение…"
-        "disconnecting" -> "Отключение…"
-        "failed" -> "Ошибка"
-        else -> "Отключено"
+    private fun updateServerCapsule() {
+        val text = nodes.firstOrNull { it.optInt("id") == selectedNodeId }
+            ?.let { "#${it.optInt("id")} ${it.optString("name")} · ${it.optString("protocol")} ›" }
+            ?: getString(R.string.auto_capsule) + " ›"
+        findViewById<Button>(R.id.button_server).text = text
+    }
+
+    private fun updateHalo(connected: Boolean) {
+        haloAnimator?.cancel()
+        val halo = findViewById<View>(R.id.view_halo)
+        if (!connected) {
+            halo.animate().alpha(0f).setDuration(400).setInterpolator(DecelerateInterpolator()).start()
+            return
+        }
+        val animator = ValueAnimator.ofFloat(0.25f, 1f, 0.25f)
+        animator.duration = 1600
+        animator.repeatCount = ValueAnimator.INFINITE
+        animator.addUpdateListener { halo.alpha = it.animatedValue as Float }
+        animator.start()
+        haloAnimator = animator
+    }
+
+    private fun animatePress(view: View) {
+        view.animate().scaleX(0.92f).scaleY(0.92f).setDuration(90).withEndAction {
+            view.animate().scaleX(1f).scaleY(1f).setDuration(280)
+                .setInterpolator(OvershootInterpolator(2f)).start()
+        }.start()
     }
 
     private fun formatBytes(bytes: Long): String {
@@ -219,7 +308,7 @@ class MainActivity : AppCompatActivity() {
         getSharedPreferences("myproxy", Context.MODE_PRIVATE).getString(key, default) ?: default
 
     private fun showToast(text: String) =
-        android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private data class TvTarget(val ip: String, val port: Int, val token: String)
 }

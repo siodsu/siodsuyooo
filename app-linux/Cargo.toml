@@ -16,6 +16,13 @@ egui = "0.38"
 ipc.workspace = true
 qrcode.workspace = true
 tokio.workspace = true
+# Direct system clipboard access for the one-click "paste subscription" import
+# (works regardless of keyboard layout, unlike Ctrl+V inside egui).
+arboard = "3"
+# QR-code import from an image/screenshot: decode with rqrr, file dialog via rfd.
+rqrr = "0.11"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+rfd = "0.17"
 
 [build-dependencies]
 toml.workspace = true
