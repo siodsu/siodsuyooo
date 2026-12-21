@@ -69,8 +69,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # aws-lc-rs (linked by the native `full-crypto` shoes backend) needs cmake/nasm.
+      - name: Install cmake and nasm
+        run: choco install cmake nasm -y --no-progress
       - name: Build Windows binaries
-        run: cargo build --release -p core -p app-linux -p app-windows
+        run: cargo build --release -p core -p app-linux -p app-windows --features core/full-crypto
       - name: Package windows-x86_64 archive
         shell: pwsh
         run: |
@@ -93,8 +96,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      # aws-lc-rs (linked by the native `full-crypto` shoes backend) needs cmake/nasm.
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y cmake nasm
       - name: Build Linux binaries
-        run: cargo build --release -p core -p app-linux
+        run: cargo build --release -p core -p app-linux --features core/full-crypto
       - name: Package linux-x86_64 archive
         run: |
           mkdir -p dist

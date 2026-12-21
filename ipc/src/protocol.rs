@@ -136,6 +136,35 @@ pub struct SetAutoSelect {
     pub max_ping_ms: Option<u32>,
 }
 
+/// Selects how system traffic is routed on the next connection: `tun = false`
+/// uses the system proxy (automatic on Windows), `tun = true` prefers TUN.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetWorkMode {
+    pub tun: bool,
+}
+
+/// Measures real end-to-end latency to Google services for every node.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PingAllNodes {}
+
+/// Measures real end-to-end latency to Google services for one node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PingSingleNode {
+    pub node_id: NodeId,
+}
+
+/// Outcome of a Google-services latency probe.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PingStatus {
+    /// At least one probe succeeded; `latency_ms` holds the median latency.
+    Ok,
+    /// Every probe hit the timeout.
+    Timeout,
+    /// Probes failed with an error (reason included).
+    Error(String),
+}
+
 /// Every command `ui-client` can send to `core-daemon`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "command", content = "args", rename_all = "snake_case")]
@@ -149,6 +178,9 @@ pub enum Command {
     StartTvPair(StartTvPair),
     SetEmulation(SetEmulation),
     SetAutoSelect(SetAutoSelect),
+    PingAllNodes(PingAllNodes),
+    PingSingleNode(PingSingleNode),
+    SetWorkMode(SetWorkMode),
 }
 
 impl Command {
@@ -186,6 +218,18 @@ impl Command {
 
     pub fn set_auto_select(input: SetAutoSelect) -> Self {
         Command::SetAutoSelect(input)
+    }
+
+    pub fn ping_all_nodes() -> Self {
+        Command::PingAllNodes(PingAllNodes {})
+    }
+
+    pub fn ping_single_node(node_id: NodeId) -> Self {
+        Command::PingSingleNode(PingSingleNode { node_id })
+    }
+
+    pub fn set_work_mode(tun: bool) -> Self {
+        Command::SetWorkMode(SetWorkMode { tun })
     }
 }
 
@@ -240,6 +284,24 @@ impl From<SetEmulation> for Command {
 impl From<SetAutoSelect> for Command {
     fn from(value: SetAutoSelect) -> Self {
         Command::SetAutoSelect(value)
+    }
+}
+
+impl From<PingAllNodes> for Command {
+    fn from(value: PingAllNodes) -> Self {
+        Command::PingAllNodes(value)
+    }
+}
+
+impl From<PingSingleNode> for Command {
+    fn from(value: PingSingleNode) -> Self {
+        Command::PingSingleNode(value)
+    }
+}
+
+impl From<SetWorkMode> for Command {
+    fn from(value: SetWorkMode) -> Self {
+        Command::SetWorkMode(value)
     }
 }
 
@@ -368,6 +430,15 @@ pub struct TvPairSuccess {
     pub paired_at_unix: u64,
 }
 
+/// Latency probe result for one node, pushed as soon as the node finishes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NodePingUpdated {
+    pub node_id: NodeId,
+    /// Median latency in milliseconds (`None` for timeouts/errors).
+    pub latency_ms: Option<u32>,
+    pub status: PingStatus,
+}
+
 /// Every event `core-daemon` can push to `ui-client`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "event", content = "payload", rename_all = "snake_case")]
@@ -377,6 +448,7 @@ pub enum Event {
     AutoSwitched(AutoSwitched),
     TrafficTick(TrafficTick),
     TvPairSuccess(TvPairSuccess),
+    NodePingUpdated(NodePingUpdated),
 }
 
 impl Event {
@@ -388,6 +460,7 @@ impl Event {
             Event::AutoSwitched(_) => "AutoSwitched",
             Event::TrafficTick(_) => "TrafficTick",
             Event::TvPairSuccess(_) => "TvPairSuccess",
+            Event::NodePingUpdated(_) => "NodePingUpdated",
         }
     }
 }

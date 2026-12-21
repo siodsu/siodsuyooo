@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use engine::{EngineError, Node, NodeId, probe};
+use engine::{EngineError, LocalProxy, Node, NodeId, probe};
+use ipc::PingStatus;
 
 use crate::rules::FilterScenario;
 
@@ -15,6 +16,118 @@ pub const TARGET_PORT: u16 = 443;
 pub const TARGET_PATH: &str = "/generate_204";
 /// Number of HTTPS requests averaged into one measurement.
 pub const DEFAULT_SAMPLES: u32 = 3;
+
+/// Google services probed for real end-to-end latency (host, path).
+pub const GOOGLE_PING_TARGETS: [(&'static str, &'static str); 4] = [
+    ("gstatic.com", "/generate_204"),
+    ("google.com", "/"),
+    ("youtube.com", "/"),
+    ("googleapis.com", "/"),
+];
+/// Timeout of a single Google HTTPS probe.
+pub const GOOGLE_PING_TIMEOUT: Duration = Duration::from_millis(3000);
+/// Maximum number of nodes pinged concurrently.
+pub const PING_CONCURRENCY: usize = 4;
+
+/// Result of a Google-services latency measurement for one node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PingResult {
+    /// Median latency in milliseconds (`None` when every probe failed).
+    pub latency_ms: Option<u32>,
+    pub status: PingStatus,
+}
+
+/// Median of the supplied durations, in milliseconds.
+fn median_ms(durations: &[Duration]) -> u32 {
+    if durations.is_empty() {
+        return 0;
+    }
+    let mut values: Vec<u32> = durations
+        .iter()
+        .map(|duration| u32::try_from(duration.as_millis()).unwrap_or(u32::MAX))
+        .collect();
+    values.sort_unstable();
+    let mid = values.len() / 2;
+    if values.len() % 2 == 0 {
+        ((u64::from(values[mid - 1]) + u64::from(values[mid])) / 2) as u32
+    } else {
+        values[mid]
+    }
+}
+
+enum ProbeOutcome {
+    Ok(Duration),
+    Timeout,
+    Error(String),
+}
+
+/// Measures real end-to-end latency to Google services through `proxy` (a
+/// local SOCKS5 endpoint backed by an active or temporary tunnel).
+///
+/// The four Google probes are sent concurrently as real HTTPS GET requests
+/// (TLS/REALITY/XHTTP/gRPC session setup + HTTP response) with a 3 second
+/// timeout each; the returned latency is the median of the successful probes.
+pub async fn ping_google_services_via_proxy(proxy: SocketAddr) -> PingResult {
+    let mut set = tokio::task::JoinSet::new();
+    for (host, path) in GOOGLE_PING_TARGETS {
+        set.spawn(async move {
+            let probe = probe::probe_https_through_socks(proxy, host, TARGET_PORT, path);
+            match tokio::time::timeout(GOOGLE_PING_TIMEOUT, probe).await {
+                Ok(Ok(duration)) => ProbeOutcome::Ok(duration),
+                Ok(Err(error)) => ProbeOutcome::Error(format!("{host}: {error}")),
+                Err(_) => ProbeOutcome::Timeout,
+            }
+        });
+    }
+
+    let mut durations = Vec::new();
+    let mut timeouts = 0u32;
+    let mut last_error: Option<String> = None;
+    while let Some(joined) = set.join_next().await {
+        match joined {
+            Ok(ProbeOutcome::Ok(duration)) => durations.push(duration),
+            Ok(ProbeOutcome::Timeout) => timeouts += 1,
+            Ok(ProbeOutcome::Error(reason)) => last_error = Some(reason),
+            Err(join_error) => last_error = Some(format!("ping task failed: {join_error}")),
+        }
+    }
+
+    if !durations.is_empty() {
+        return PingResult {
+            latency_ms: Some(median_ms(&durations)),
+            status: PingStatus::Ok,
+        };
+    }
+    if timeouts > 0 {
+        return PingResult {
+            latency_ms: None,
+            status: PingStatus::Timeout,
+        };
+    }
+    PingResult {
+        latency_ms: None,
+        status: PingStatus::Error(
+            last_error.unwrap_or_else(|| "no Google probe completed".to_owned()),
+        ),
+    }
+}
+
+/// Brings up a temporary in-process tunnel for `node` on an ephemeral local
+/// port and measures real end-to-end latency to Google services through it.
+pub async fn ping_google_services(node: &Node) -> PingResult {
+    let proxy = match LocalProxy::start(node.clone()).await {
+        Ok(proxy) => proxy,
+        Err(error) => {
+            return PingResult {
+                latency_ms: None,
+                status: PingStatus::Error(format!("temporary tunnel failed: {error}")),
+            };
+        }
+    };
+    let result = ping_google_services_via_proxy(proxy.local_addr).await;
+    proxy.shutdown();
+    result
+}
 
 /// Aggregated latency and jitter of a node in milliseconds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -286,5 +399,33 @@ mod tests {
             },
         );
         assert_eq!(balancer.best(&nodes, None), Some(1));
+    }
+
+    #[test]
+    fn google_ping_targets_and_median() {
+        assert_eq!(GOOGLE_PING_TARGETS.len(), 4);
+        assert!(GOOGLE_PING_TARGETS.iter().any(|(host, _)| *host == "gstatic.com"));
+        assert!(GOOGLE_PING_TARGETS.iter().any(|(host, _)| *host == "google.com"));
+        assert!(GOOGLE_PING_TARGETS.iter().any(|(host, _)| *host == "youtube.com"));
+        assert!(GOOGLE_PING_TARGETS.iter().any(|(host, _)| *host == "googleapis.com"));
+        assert_eq!(median_ms(&[]), 0);
+        assert_eq!(median_ms(&[Duration::from_millis(40)]), 40);
+        assert_eq!(
+            median_ms(&[
+                Duration::from_millis(10),
+                Duration::from_millis(90),
+                Duration::from_millis(30),
+            ]),
+            30
+        );
+        assert_eq!(
+            median_ms(&[
+                Duration::from_millis(10),
+                Duration::from_millis(20),
+                Duration::from_millis(30),
+                Duration::from_millis(40),
+            ]),
+            25
+        );
     }
 }

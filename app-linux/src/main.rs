@@ -75,8 +75,8 @@ fn main() {
 fn run_ui(endpoint: Endpoint) -> ! {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([420.0, 720.0])
-            .with_min_inner_size([360.0, 620.0])
+            .with_inner_size([430.0, 740.0])
+            .with_min_inner_size([390.0, 680.0])
             // Frameless window: the app draws its own glass title bar.
             .with_decorations(false),
         ..Default::default()

@@ -9,6 +9,7 @@ pub mod branding;
 pub mod daemon;
 pub mod notify;
 pub mod rules;
+pub mod system_proxy;
 pub mod tun;
 pub mod tv_pair;
 pub mod updater;

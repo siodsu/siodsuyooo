@@ -17,6 +17,9 @@ path = "src/lib.rs"
 [features]
 # F-Droid builds: binary self-update is compiled out (only rules/subscriptions update).
 fdroid = []
+# Native full-protocol engine backend (REALITY/XHTTP/Hysteria2/VMess/SS/...).
+# Enabled in CI release builds; needs cmake + nasm on Windows.
+full-crypto = ["engine/full-crypto"]
 
 [dependencies]
 engine.workspace = true
@@ -33,6 +36,11 @@ tokio.workspace = true
 [target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
 # TUN interception (/dev/net/tun on Linux, VpnService fd on Android); Linux/Android only.
 tun2proxy = { version = "0.8", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+# Automatic Windows system proxy on tunnel connect (registry + WinINet).
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Networking_WinInet"] }
+winreg = "0.55"
 
 [build-dependencies]
 toml.workspace = true

@@ -6,8 +6,18 @@ rust-version.workspace = true
 license.workspace = true
 description = "Proxy engine adapter: node model, subscriptions, shoes-compatible config generation and process supervision"
 
+[features]
+default = []
+# Native full-protocol backend: links the vendored `shoes` engine (aws-lc-rs)
+# in-process so REALITY, XHTTP, Hysteria2, VMess, Shadowsocks, VLESS-vision and
+# WebSocket nodes work without an external `shoes` binary.
+# Requires `cmake` + `nasm` on Windows; enabled in CI release builds.
+full-crypto = ["dep:shoes"]
+
 [dependencies]
 base64.workspace = true
+# Optional native engine backend (see `full-crypto` feature).
+shoes = { path = "../Vendor/shoes", optional = true, default-features = false }
 bytes.workspace = true
 h2.workspace = true
 http.workspace = true

@@ -132,3 +132,22 @@ pub(crate) mod wireguard;
 #[cfg(any(target_os = "android", target_os = "ios", feature = "ffi"))]
 pub mod ffi;
 mod xhttp;
+
+/// In-process embedding entry points.
+///
+/// Hosts that link `shoes` as a library can run the full protocol engine
+/// (REALITY, XHTTP, Hysteria2, VMess, Shadowsocks, VLESS-vision, …) without
+/// spawning the `shoes` binary.
+pub mod embedded {
+    use std::io;
+
+    /// Runs the shoes server for `config_paths` on the current Tokio runtime
+    /// until `shutdown` resolves (instead of waiting for OS shutdown signals).
+    pub async fn run_configs_with_shutdown(
+        config_paths: Vec<String>,
+        no_reload: bool,
+        shutdown: tokio::sync::oneshot::Receiver<()>,
+    ) -> io::Result<()> {
+        crate::process::run_embedded(config_paths, no_reload, shutdown).await
+    }
+}

@@ -19,6 +19,9 @@ pub enum RequestTag {
     Emulation,
     AutoSelect,
     TvPair,
+    PingAll,
+    PingSingle,
+    WorkMode,
 }
 
 /// UI -> worker requests.

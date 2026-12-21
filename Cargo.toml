@@ -83,6 +83,16 @@ engine = { path = "engine" }
 # `gotatun`) from `Vendor/shoes/Cargo.toml` here as well.
 [patch.crates-io]
 rustls = { git = "https://github.com/cfal/rustls", rev = "6703a28b844bfe36708a2f65f92f58856d2ddea7" }
+# Remaining patches required by the vendored `shoes` engine (`engine` feature
+# `full-crypto`), copied verbatim from `Vendor/shoes/Cargo.toml`:
+blake3 = { git = "https://github.com/cfal/BLAKE3", rev = "965662a46e25fbc2adaffe9891989c08e3d4930d" }
+h3 = { git = "https://github.com/cfal/h3", rev = "0499e8647bf4d95d2658370feadeeea900638502" }
+h3-quinn = { git = "https://github.com/cfal/h3", rev = "0499e8647bf4d95d2658370feadeeea900638502" }
+hickory-net = { git = "https://github.com/cfal/hickory-dns", rev = "1d80934f6b203f6e620cabe3378a6923ad059973" }
+hickory-proto = { git = "https://github.com/cfal/hickory-dns", rev = "1d80934f6b203f6e620cabe3378a6923ad059973" }
+hickory-resolver = { git = "https://github.com/cfal/hickory-dns", rev = "1d80934f6b203f6e620cabe3378a6923ad059973" }
+smoltcp = { git = "https://github.com/cfal/smoltcp", rev = "8b79b32f2f054b0b584cb5b1712f28cd295ec4f8" }
+gotatun = { git = "https://github.com/cfal/gotatun", rev = "9e8358258197662ff328854369b881b0dd3c35ef" }
 
 [profile.release]
 opt-level = "s"

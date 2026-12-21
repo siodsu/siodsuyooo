@@ -59,7 +59,11 @@ pub mod device;
 pub mod embedded;
 pub mod error;
 pub mod fetch;
+#[cfg(feature = "full-crypto")]
+pub mod full_backend;
+pub mod http_proxy;
 pub mod model;
+mod native;
 pub mod pairing;
 pub mod probe;
 pub mod runner;
@@ -72,11 +76,13 @@ pub mod transport_http_upgrade;
 
 pub use config::{
     PROXY_GROUP_NAME, TunSettings, chain_name, generate_config, generate_config_with_tun,
+    generate_embedded_config, node_expressible,
 };
 pub use deeplink::{DeepLink, parse_deep_link, parse_deep_link_with_scheme};
 pub use device::{DeviceInfo, HEADER_APP_VERSION, HEADER_DEVICE_OS, HEADER_HWID};
 pub use embedded::{MAX_WORKER_THREADS, TunnelRuntime, DEFAULT_WORKER_THREADS};
 pub use error::{EngineError, EngineResult};
+pub use http_proxy::HttpProxy;
 pub use fetch::{
     HttpUrl, LoadedSource, fetch_bytes, fetch_subscription, fetch_subscription_with_emulation,
     fetch_text, load_source, load_source_with_device, load_source_with_emulation,
@@ -84,6 +90,7 @@ pub use fetch::{
     parse_update_interval_hours, subscription_headers,
 };
 pub use model::*;
+pub use native::NativeProxy;
 pub use pairing::{PairedDevice, PairingStart, start_pairing};
 pub use runner::EngineRunner;
 pub use shoes_core::{LocalProxy, OutboundError, Target, TrafficSnapshot, connect_node, supports_node};
@@ -94,3 +101,20 @@ pub use stream_transport::{
 };
 pub use subscription::{parse_subscription, parse_uri};
 pub use transport_grpc::GrpcStream;
+
+/// Whether `node` can be served in-process: either by the ring-based subset
+/// or, with the `full-crypto` feature, by the embedded vendored `shoes` engine.
+pub fn supports_native_node(node: &model::Node) -> bool {
+    if supports_node(node) {
+        return true;
+    }
+    #[cfg(feature = "full-crypto")]
+    {
+        node_expressible(node)
+    }
+    #[cfg(not(feature = "full-crypto"))]
+    {
+        let _ = node;
+        false
+    }
+}

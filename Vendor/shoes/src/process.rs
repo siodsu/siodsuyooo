@@ -782,10 +782,20 @@ impl ConfigWatches {
     }
 }
 
+async fn wait_external(external: &mut Option<tokio::sync::oneshot::Receiver<()>>) {
+    match external {
+        Some(receiver) => {
+            let _ = receiver.await;
+        }
+        None => std::future::pending::<()>().await,
+    }
+}
+
 #[cfg(unix)]
 struct ShutdownSignals {
     interrupt: tokio::signal::unix::Signal,
     terminate: tokio::signal::unix::Signal,
+    external: Option<tokio::sync::oneshot::Receiver<()>>,
 }
 
 #[cfg(unix)]
@@ -795,27 +805,53 @@ impl ShutdownSignals {
         Ok(Self {
             interrupt: signal(SignalKind::interrupt())?,
             terminate: signal(SignalKind::terminate())?,
+            external: None,
         })
     }
 
+    fn from_channel(receiver: tokio::sync::oneshot::Receiver<()>) -> io::Result<Self> {
+        let mut signals = Self::new()?;
+        signals.external = Some(receiver);
+        Ok(signals)
+    }
+
     async fn recv(&mut self) {
+        let external = &mut self.external;
         tokio::select! {
             _ = self.interrupt.recv() => {},
             _ = self.terminate.recv() => {},
+            _ = wait_external(external) => {},
         }
     }
 }
 
 #[cfg(windows)]
-struct ShutdownSignals(tokio::signal::windows::CtrlC);
+struct ShutdownSignals {
+    ctrl_c: tokio::signal::windows::CtrlC,
+    external: Option<tokio::sync::oneshot::Receiver<()>>,
+}
 
 #[cfg(windows)]
 impl ShutdownSignals {
     fn new() -> io::Result<Self> {
-        tokio::signal::windows::ctrl_c().map(Self)
+        Ok(Self {
+            ctrl_c: tokio::signal::windows::ctrl_c()?,
+            external: None,
+        })
     }
+
+    fn from_channel(receiver: tokio::sync::oneshot::Receiver<()>) -> io::Result<Self> {
+        let mut signals = Self::new()?;
+        signals.external = Some(receiver);
+        Ok(signals)
+    }
+
     async fn recv(&mut self) {
-        self.0.recv().await;
+        let external = &mut self.external;
+        tokio::select! {
+            _ = self.ctrl_c.recv() => {},
+            _ = wait_external(external) => {},
+        }
     }
 }
 
@@ -839,6 +875,45 @@ impl ReloadSignal {
         }
         #[cfg(not(unix))]
         std::future::pending::<()>().await;
+    }
+}
+
+/// Runs the server for `paths` on the current Tokio runtime until `shutdown`
+/// resolves. Used by in-process embeddings (instead of OS shutdown signals).
+pub async fn run_embedded(
+    paths: Vec<String>,
+    no_reload: bool,
+    shutdown: tokio::sync::oneshot::Receiver<()>,
+) -> io::Result<()> {
+    let mut shutdown = ShutdownSignals::from_channel(shutdown)?;
+    let mut reload = ReloadSignal::new()?;
+    let mut network = crate::desktop::NetworkSession::default();
+    let mut control = None;
+    let mut api = None;
+    let result = run_inner(
+        paths,
+        no_reload,
+        &mut control,
+        &mut api,
+        &mut network,
+        &mut shutdown,
+        &mut reload,
+    )
+    .await;
+    let cleanup = network.close().await;
+    if let Some(api) = &mut api {
+        api.shutdown().await;
+    }
+    drop(api);
+    if let Some(control) = &mut control {
+        control.shutdown().await;
+    }
+    drop(control);
+    match (result, cleanup) {
+        (result, Ok(())) => result,
+        (result, Err(error)) => Err(io::Error::other(format!(
+            "managed TUN cleanup failed: {error}; process: {result:?}"
+        ))),
     }
 }
 

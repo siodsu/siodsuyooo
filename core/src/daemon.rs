@@ -14,10 +14,10 @@ use engine::{
 };
 use ipc::{
     AutoSelectMode, AutoSwitched, Command, ConnectionPhase, DaemonConnection, EmulationMode,
-    ErrorCode, ErrorPayload, Event, IpcError, NodeDown, NodeId, NodeSummary, ProfileInfo, Request,
-    ResponsePayload, RouteMode, RuleAction, RuleMatcher, RuleSpec, RulesSummary, SetAutoSelect,
-    StatusChanged, StatusSnapshot, SubscriptionSummary, TrafficQuota, TrafficTick, TvPairSuccess,
-    TvPairingStarted,
+    ErrorCode, ErrorPayload, Event, IpcError, NodeDown, NodeId, NodePingUpdated, NodeSummary,
+    PingStatus, ProfileInfo, Request, ResponsePayload, RouteMode, RuleAction, RuleMatcher,
+    RuleSpec, RulesSummary, SetAutoSelect, StatusChanged, StatusSnapshot, SubscriptionSummary,
+    TrafficQuota, TrafficTick, TvPairSuccess, TvPairingStarted,
 };
 use tokio::sync::broadcast;
 
@@ -47,7 +47,7 @@ struct CoreState {
     /// disconnected or after a selection change without connect).
     active_node: Option<NodeId>,
     /// In-process embedded tunnel (None when using the external `shoes` child).
-    native: Option<engine::LocalProxy>,
+    native: Option<engine::NativeProxy>,
     /// TUN interception task forwarding system traffic to `native`.
     tun: Option<TunHandle>,
     rx_bytes: u64,
@@ -82,6 +82,11 @@ struct Inner {
     watchdog: Mutex<Watchdog>,
     /// Whether to start TUN interception for embedded tunnels (`--tun`).
     tun_mode: AtomicBool,
+    /// Preferred work mode from UI settings ("Сеть"): true = TUN, false = proxy.
+    work_mode_tun: AtomicBool,
+    /// Local HTTP bridge backing the automatic Windows system proxy.
+    #[cfg(windows)]
+    http_proxy: Mutex<Option<engine::HttpProxy>>,
 }
 
 impl Inner {
@@ -145,6 +150,9 @@ impl Daemon {
                 balancer: Mutex::new(Balancer::default()),
                 watchdog: Mutex::new(Watchdog::default()),
                 tun_mode: AtomicBool::new(false),
+                work_mode_tun: AtomicBool::new(false),
+                #[cfg(windows)]
+                http_proxy: Mutex::new(None),
             }),
         })
     }
@@ -240,9 +248,27 @@ impl Daemon {
         self.handle_set_auto_select(input).await
     }
 
+    /// Stores the work mode (system proxy vs TUN) selected in the UI.
+    pub async fn set_work_mode(&self, tun: bool) -> Result<ResponsePayload, ErrorPayload> {
+        self.handle_set_work_mode(tun).await
+    }
+
     /// Starts a TV pairing session (local HTTP receiver + QR payload).
     pub async fn start_tv_pair(&self) -> Result<ResponsePayload, ErrorPayload> {
         self.handle_start_tv_pair().await
+    }
+
+    /// Starts a background Google-services latency test for every node.
+    pub async fn ping_all_nodes(&self) -> Result<ResponsePayload, ErrorPayload> {
+        self.handle_ping_all_nodes().await
+    }
+
+    /// Starts a background Google-services latency test for one node.
+    pub async fn ping_single_node(
+        &self,
+        node_id: NodeId,
+    ) -> Result<ResponsePayload, ErrorPayload> {
+        self.handle_ping_single_node(node_id).await
     }
 
     /// Current daemon status snapshot.
@@ -338,6 +364,69 @@ impl Daemon {
         if let Some(proxy) = native {
             proxy.shutdown();
         }
+        self.disable_system_routing();
+    }
+
+    /// Automatically routes system traffic after a successful connection.
+    ///
+    /// On Windows the WinINet system proxy is pointed at a local HTTP bridge
+    /// that forwards through the tunnel's SOCKS5 listener (unless TUN is
+    /// active). On Linux/Android routing is handled by the TUN stack.
+    async fn enable_system_routing(&self, socks_addr: std::net::SocketAddr) {
+        let tun_selected = self.inner.work_mode_tun.load(Ordering::Relaxed);
+        #[cfg(windows)]
+        {
+            let tun_active = {
+                let state = self.inner.lock_state();
+                state.tun.is_some()
+            };
+            if tun_selected && tun_active {
+                return;
+            }
+            if tun_selected && !tun_active {
+                eprintln!(
+                    "core-daemon: TUN is not active on this host; using the Windows system proxy for routing"
+                );
+            }
+            match engine::HttpProxy::start(socks_addr).await {
+                Ok(bridge) => {
+                    let http_addr = bridge.local_addr;
+                    {
+                        let mut slot = self
+                            .inner
+                            .http_proxy
+                            .lock()
+                            .unwrap_or_else(|poisoned| poisoned.into_inner());
+                        *slot = Some(bridge);
+                    }
+                    crate::system_proxy::enable(&http_addr.to_string());
+                }
+                Err(error) => {
+                    eprintln!("core-daemon: cannot start local HTTP proxy bridge: {error}");
+                }
+            }
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (socks_addr, tun_selected);
+        }
+    }
+
+    /// Restores the previous Windows system proxy settings (no-op elsewhere).
+    fn disable_system_routing(&self) {
+        #[cfg(windows)]
+        {
+            let bridge = self
+                .inner
+                .http_proxy
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .take();
+            if let Some(bridge) = bridge {
+                bridge.shutdown();
+            }
+            crate::system_proxy::disable();
+        }
     }
 
     /// Serves one connected UI client until it disconnects.
@@ -404,6 +493,119 @@ impl Daemon {
                 self.handle_set_emulation(command.emulation).await
             }
             Command::SetAutoSelect(input) => self.handle_set_auto_select(input).await,
+            Command::PingAllNodes(_) => self.handle_ping_all_nodes().await,
+            Command::PingSingleNode(command) => self.handle_ping_single_node(command.node_id).await,
+            Command::SetWorkMode(command) => self.handle_set_work_mode(command.tun).await,
+        }
+    }
+
+    /// Stores the work mode selected in the UI settings ("Сеть").
+    async fn handle_set_work_mode(&self, tun: bool) -> Result<ResponsePayload, ErrorPayload> {
+        self.inner.work_mode_tun.store(tun, Ordering::Relaxed);
+        Ok(ResponsePayload::Ack)
+    }
+
+    // -----------------------------------------------------------------------
+    // Google-services latency tests
+    // -----------------------------------------------------------------------
+
+    /// Starts a background Google latency test for every node (4 concurrent
+    /// probes at a time). Each node's result is pushed as `NodePingUpdated`.
+    async fn handle_ping_all_nodes(&self) -> Result<ResponsePayload, ErrorPayload> {
+        let nodes: Vec<engine::Node> = {
+            let state = self.inner.lock_state();
+            state.persisted.nodes.clone()
+        };
+        if nodes.is_empty() {
+            return Err(ErrorPayload::new(
+                ErrorCode::NoNodesAvailable,
+                "no nodes to ping",
+            ));
+        }
+        let daemon = self.clone();
+        tokio::spawn(async move {
+            let semaphore = Arc::new(tokio::sync::Semaphore::new(balancer::PING_CONCURRENCY));
+            let mut tasks = tokio::task::JoinSet::new();
+            for node in nodes {
+                let daemon = daemon.clone();
+                let semaphore = Arc::clone(&semaphore);
+                tasks.spawn(async move {
+                    let Ok(_permit) = semaphore.acquire().await else {
+                        return;
+                    };
+                    let result = daemon.ping_node(&node).await;
+                    daemon.record_ping(node.id, &result);
+                    daemon.emit(Event::NodePingUpdated(NodePingUpdated {
+                        node_id: node.id,
+                        latency_ms: result.latency_ms,
+                        status: result.status,
+                    }));
+                });
+            }
+            while tasks.join_next().await.is_some() {}
+        });
+        Ok(ResponsePayload::Ack)
+    }
+
+    /// Starts a background Google latency test for one node.
+    async fn handle_ping_single_node(&self, node_id: NodeId) -> Result<ResponsePayload, ErrorPayload> {
+        let node = {
+            let state = self.inner.lock_state();
+            state.persisted.node(node_id).cloned()
+        };
+        let Some(node) = node else {
+            return Err(ErrorPayload::new(
+                ErrorCode::NodeNotFound,
+                format!("node {node_id} not found"),
+            ));
+        };
+        let daemon = self.clone();
+        tokio::spawn(async move {
+            let result = daemon.ping_node(&node).await;
+            daemon.record_ping(node.id, &result);
+            daemon.emit(Event::NodePingUpdated(NodePingUpdated {
+                node_id: node.id,
+                latency_ms: result.latency_ms,
+                status: result.status,
+            }));
+        });
+        Ok(ResponsePayload::Ack)
+    }
+
+    /// Pings `node`: reuses the active embedded tunnel when this is the active
+    /// node, otherwise starts a temporary lightweight tunnel on an ephemeral
+    /// local port for the duration of the measurement.
+    async fn ping_node(&self, node: &engine::Node) -> balancer::PingResult {
+        let active_proxy = {
+            let state = self.inner.lock_state();
+            if state.phase == ConnectionPhase::Connected && state.active_node == Some(node.id) {
+                state.native.as_ref().map(|proxy| proxy.local_addr)
+            } else {
+                None
+            }
+        };
+        if let Some(proxy) = active_proxy {
+            balancer::ping_google_services_via_proxy(proxy).await
+        } else {
+            balancer::ping_google_services(node).await
+        }
+    }
+
+    /// Records a successful Google ping in the balancer metrics.
+    fn record_ping(&self, node_id: NodeId, result: &balancer::PingResult) {
+        if result.status == PingStatus::Ok {
+            if let Some(ping_ms) = result.latency_ms {
+                let stats = balancer::LatencyStats {
+                    ping_ms,
+                    jitter_ms: 0,
+                    samples: u32::try_from(balancer::GOOGLE_PING_TARGETS.len()).unwrap_or(4),
+                };
+                self.inner
+                    .balancer
+                    .lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .record(node_id, stats);
+            }
         }
     }
 
@@ -711,21 +913,20 @@ impl Daemon {
                 ErrorPayload::new(ErrorCode::NodeNotFound, format!("node {node_id} not found"))
             })?
         };
-        if engine::supports_node(&node) {
-            self.start_native_locked(node_id, node).await
+        if engine::supports_native_node(&node) {
+            self.start_native_locked(node_id).await
         } else {
             self.start_process_locked(node_id).await
         }
     }
 
-    /// Starts the in-process (ring-based) tunnel for a node from the embedded
-    /// subset: a local SOCKS5 proxy forwarding straight through the node.
+    /// Starts the in-process tunnel for a node: a local SOCKS5 proxy forwarding
+    /// straight through the node (ring subset or embedded `shoes` backend).
     async fn start_native_locked(
         &self,
         node_id: NodeId,
-        node: engine::Node,
     ) -> Result<ResponsePayload, ErrorPayload> {
-        {
+        let persisted = {
             let mut state = self.inner.lock_state();
             state.persisted.selected_node = Some(node_id);
             let save_result = engine::save_state(&self.inner.data_dir, &state.persisted);
@@ -738,10 +939,11 @@ impl Daemon {
             state.active_node = Some(node_id);
             state.native = None;
             reset_traffic(&mut state);
-        }
+            state.persisted.clone()
+        };
         self.emit_current_status();
 
-        match engine::LocalProxy::start(node).await {
+        match engine::NativeProxy::start(&persisted, node_id).await {
             Ok(proxy) => {
                 let local_addr = proxy.local_addr;
                 // Optional TUN interception (Linux): forward all system traffic
@@ -790,6 +992,7 @@ impl Daemon {
                 }
                 eprintln!("core-daemon: embedded tunnel listening on {local_addr}");
                 self.emit_current_status();
+                self.enable_system_routing(local_addr).await;
                 Ok(ResponsePayload::Ack)
             }
             Err(error) => {
