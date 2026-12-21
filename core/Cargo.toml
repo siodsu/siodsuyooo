@@ -1,0 +1,38 @@
+[package]
+name = "core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "core-daemon: background daemon owning the proxy engine and serving the IPC endpoint"
+
+[[bin]]
+name = "core-daemon"
+path = "src/main.rs"
+
+[lib]
+name = "myproxy_core"
+path = "src/lib.rs"
+
+[features]
+# F-Droid builds: binary self-update is compiled out (only rules/subscriptions update).
+fdroid = []
+
+[dependencies]
+engine.workspace = true
+ipc.workspace = true
+notify-rust.workspace = true
+qrcode.workspace = true
+ring.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tiny_http.workspace = true
+tokio.workspace = true
+
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+# TUN interception (/dev/net/tun on Linux, VpnService fd on Android); Linux/Android only.
+tun2proxy = { version = "0.8", default-features = false }
+
+[build-dependencies]
+toml.workspace = true

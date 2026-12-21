@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_horizontal"
+    android:padding="48dp">
+
+    <ImageView
+        android:id="@+id/image_qr"
+        android:layout_width="320dp"
+        android:layout_height="320dp"
+        android:contentDescription="@string/qr_code" />
+
+    <TextView
+        android:id="@+id/text_code"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="28sp"
+        android:textStyle="bold" />
+
+    <Button
+        android:id="@+id/button_pair"
+        android:layout_width="240dp"
+        android:layout_height="wrap_content"
+        android:text="@string/start_pairing"
+        android:focusable="true" />
+
+    <Button
+        android:id="@+id/button_auto"
+        android:layout_width="240dp"
+        android:layout_height="wrap_content"
+        android:text="@string/auto_select"
+        android:focusable="true" />
+
+    <Button
+        android:id="@+id/button_connect"
+        android:layout_width="240dp"
+        android:layout_height="wrap_content"
+        android:text="@string/connect"
+        android:focusable="true" />
+</LinearLayout>

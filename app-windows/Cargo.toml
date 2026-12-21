@@ -1,0 +1,39 @@
+[package]
+name = "app-windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Windows desktop launcher/helper: --daemon, --ui, system proxy and native toasts"
+
+[[bin]]
+name = "myproxy-windows"
+path = "src/main.rs"
+
+[dependencies]
+notify-rust.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Networking_WinInet"] }
+winreg = "0.55"
+
+[features]
+default = []
+# Windows TUN interception via wintun (tun2proxy). Requires the `wintun.dll`
+# driver next to the executable at runtime.
+tun = ["dep:tun2proxy", "dep:tokio"]
+# System-tray icon (tray-icon) integrated with the eframe/egui event loop.
+tray = ["dep:tray-icon"]
+
+[dependencies.tokio]
+workspace = true
+optional = true
+
+[dependencies.tun2proxy]
+version = "0.8"
+default-features = false
+optional = true
+
+[dependencies.tray-icon]
+version = "0.19"
+optional = true

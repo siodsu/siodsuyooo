@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MyProxy</string>
+    <string name="connect">Подключить</string>
+    <string name="settings">Настройки</string>
+    <string name="send_to_tv">На ТВ (QR)</string>
+    <string name="no_profile">Подписка не загружена</string>
+
+    <string name="section_network">Подключение и сеть</string>
+    <string name="tun_mode">TUN (перехват всего трафика)</string>
+    <string name="bypass_lan">Bypass LAN</string>
+    <string name="bypass_rf">Bypass РФ-подсетей</string>
+    <string name="ipv6">IPv6</string>
+    <string name="allow_insecure">AllowInsecure (не проверять TLS-сертификат)</string>
+    <string name="mux">Мультиплексирование (Mux)</string>
+
+    <string name="section_scenarios">Сценарии и автовыбор</string>
+    <string name="hint_whitelist">Выбирай между… (локации/теги через запятую)</string>
+    <string name="hint_excluded">Не подключаюсь к… (страны/теги/подстроки)</string>
+    <string name="hint_max_ping">Макс. пинг, мс (пусто = без лимита)</string>
+    <string name="apply_scenario">Применить сценарий</string>
+    <string-array name="auto_modes">
+        <item>Выкл (любой сервер)</item>
+        <item>Выбирай между…</item>
+        <item>Не подключаюсь к…</item>
+    </string-array>
+
+    <string name="section_subscriptions">Подписки и эмуляция</string>
+    <string name="hint_subscription">https://panel.example.com/sub?token=…</string>
+    <string name="update_subscription">Обновить подписку</string>
+    <string name="hint_custom_ua">Свой User-Agent</string>
+    <string name="apply_emulation">Применить эмуляцию</string>
+
+    <string name="qr_code">QR-код сопряжения</string>
+    <string name="start_pairing">Сопрячь с телефоном</string>
+    <string name="auto_select">Автовыбор</string>
+</resources>

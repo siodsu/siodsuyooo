@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Network security configuration (Android 7.0+/API 24+).
+
+  The Rust engine bundles ISRG Root X1 and DigiCert roots via `webpki-roots`,
+  so subscription downloads over HTTPS already work on Android 4.4–6.x (where
+  those roots are absent from the system store). If the *Java* stack also needs
+  them on API 24+, drop `isrg_root_x1.pem` / `digicert_global_root_g2.pem` into
+  `res/raw/` and add matching `<certificates src="@raw/..."/>` anchors here.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

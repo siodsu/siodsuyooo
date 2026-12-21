@@ -1,0 +1,1 @@
+Lightweight proxy client for Android phone and TV: VLESS/Trojan/SOCKS5, auto-select, TV pairing.

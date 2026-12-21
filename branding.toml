@@ -1,0 +1,10 @@
+[app]
+name = "MyProxy"
+package_id = "org.example.myproxy"
+uri_scheme = "myproxy"
+version = "0.1.0"
+
+[links]
+website = "https://example.com"
+support_tg = "https://t.me"
+partner_referral_url = ""

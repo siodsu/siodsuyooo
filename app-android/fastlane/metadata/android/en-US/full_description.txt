@@ -1,0 +1,14 @@
+MyProxy is an ultra-lightweight, open-source proxy client for Android (4.4+) and Android TV, built in Rust and Kotlin.
+
+Features
+- VLESS, Trojan, SOCKS5, HTTP and gRPC/HTTPUpgrade transports.
+- One-tap Connect/Disconnect with a compact subscription card (traffic usage and days left).
+- Automatic server selection with "Choose between…" and "Don't connect to…" scenarios (country, name substring, protocol, max ping).
+- Client emulation (Happ / v2RayTun / Hiddify / Native / custom User-Agent) for services with strict client checks.
+- TV pairing: scan a QR code on the TV to push your subscription from the phone.
+- Watchdog with tunnel health checks and automatic failover with native notifications.
+- Android TV UI navigable with the D-pad.
+
+Privacy
+- No analytics, no tracking. The subscription and traffic are handled locally.
+- The background service keeps memory under 15 MB.

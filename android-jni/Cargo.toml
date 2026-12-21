@@ -1,0 +1,20 @@
+[package]
+name = "android-jni"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "C-ABI/JNI bridge exposing the in-process daemon (core + engine) to Android"
+
+[lib]
+name = "myproxy_android"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+engine.workspace = true
+ipc.workspace = true
+jni = "0.21"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+myproxy_core = { package = "core", path = "../core" }
